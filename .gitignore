@@ -1,5 +1,7 @@
 AGENTS.md
 
 .screenshots/
+.vscode/
 
+*.bmp
 *.exe
