@@ -1,38 +1,47 @@
 #include <iostream>
+#include <chrono>
 
 #include "core/frame.h"
 #include "core/frame_io.h"
+#include "platform/win/renderer.h"
 #include "platform/win/screen_capture.h"
 
 int main() {
     SetConsoleOutputCP(CP_UTF8);
     larc::platform::win::ScreenCapturer capturer;
+    larc::platform::win::Renderer renderer;
 
     larc::platform::win::ScreenInfo info{};
     if (!capturer.GetScreenInfo(info)) {
         std::cerr << "获取屏幕信息失败\n";
         return 1;
     }
-    std::cout << "width: " << info.width << "\n"
-                << "height: " << info.height << "\n"
-                << "bpp: " << info.bpp << "\n";
+    if (!renderer.Init(info.width, info.height)) {
+        std::cerr << "初始化渲染器失败\n";
+        return 1;
+    }
 
+    // 主循环：抓一帧 → 画一帧 → 顺便处理窗口消息；关窗后退出
     larc::Frame frame;
-    if (!capturer.CaptureFrame(frame)) {
-        std::cerr << "抓帧失败\n";
-        return 1;
+    while (renderer.PumpMessages()) {
+        // if (!capturer.CaptureFrame(frame)) {
+        //     std::cerr << "抓帧失败\n";
+        //     break;
+        // }
+        auto t0 = std::chrono::steady_clock::now();
+        capturer.CaptureFrame(frame);
+        auto t1 = std::chrono::steady_clock::now();
+        renderer.RenderFrame(frame);
+        auto t2 = std::chrono::steady_clock::now();
+        // 每 60 帧打印一次，避免刷屏
+        static int count = 0;
+        if (++count % 60 == 0) {
+            const double capture_ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
+            const double render_ms = std::chrono::duration<double, std::milli>(t2 - t1).count();
+            std::cout << "=======================================" << "\n";
+            std::cout << "单帧采集耗时: " << capture_ms << " ms\n";
+            std::cout << "单帧渲染耗时: " << render_ms << " ms\n";
+        }
     }
-    std::cout << "stride: " << frame.stride() << "\n"
-                << "size_bytes: " << frame.size_bytes() << "\n";
-    const auto* pixel = frame.data();
-    std::cout << "左上角像素 BGRA: " << static_cast<int>(pixel[0]) << " "
-                << static_cast<int>(pixel[1]) << " "
-                << static_cast<int>(pixel[2]) << " "
-                << static_cast<int>(pixel[3]) << "\n";
-    
-    if(!larc::WriteBmp(frame, "./test.bmp")){
-        std::cerr << "write BMP failed !" << "\n";
-        return 1;
-    }
-    std::cout << "success !!!" << "\n";
+    return 0;
 }

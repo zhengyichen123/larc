@@ -73,14 +73,14 @@ ScreenCapturer::ScreenCapturer() {
 }
 
 bool ScreenCapturer::GetScreenInfo(ScreenInfo& info) const {
-  ScreenDc screen_dc;
-  if (!screen_dc) {
-    return false;  // GetDC 失败
-  }
-  info.width = GetDeviceCaps(screen_dc.get(), HORZRES);
-  info.height = GetDeviceCaps(screen_dc.get(), VERTRES);
-  info.bpp = GetDeviceCaps(screen_dc.get(), BITSPIXEL);
-  return true;
+    ScreenDc screen_dc;
+    if (!screen_dc) {
+        return false;  // GetDC 失败
+    }
+    info.width = GetDeviceCaps(screen_dc.get(), HORZRES);
+    info.height = GetDeviceCaps(screen_dc.get(), VERTRES);
+    info.bpp = GetDeviceCaps(screen_dc.get(), BITSPIXEL);
+    return true;
 }
 
 bool ScreenCapturer::CaptureFrame(Frame& frame) const {
