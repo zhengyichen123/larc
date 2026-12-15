@@ -3,16 +3,21 @@
 
 #include "core/frame.h"
 #include "core/frame_io.h"
+#include "platform/win/capturer_factory.h"
 #include "platform/win/renderer.h"
-#include "platform/win/screen_capture.h"
 
 int main() {
     SetConsoleOutputCP(CP_UTF8);
-    larc::platform::win::ScreenCapturer capturer;
+    // 工厂探测：DXGI 优先，失败回退 GDI；上层只持有接口指针
+    auto capturer = larc::platform::win::CreateScreenCapturer();
+    if (capturer == nullptr) {
+        std::cerr << "所有采集方案均初始化失败\n";
+        return 1;
+    }
     larc::platform::win::Renderer renderer;
 
-    larc::platform::win::ScreenInfo info{};
-    if (!capturer.GetScreenInfo(info)) {
+    larc::ScreenInfo info{};
+    if (!capturer->GetScreenInfo(info)) {
         std::cerr << "获取屏幕信息失败\n";
         return 1;
     }
@@ -29,7 +34,7 @@ int main() {
         //     break;
         // }
         auto t0 = std::chrono::steady_clock::now();
-        capturer.CaptureFrame(frame);
+        capturer->CaptureFrame(frame);
         auto t1 = std::chrono::steady_clock::now();
         renderer.RenderFrame(frame);
         auto t2 = std::chrono::steady_clock::now();

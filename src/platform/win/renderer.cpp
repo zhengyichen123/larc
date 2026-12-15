@@ -9,7 +9,6 @@ namespace larc::platform::win
 // 必须是自由函数（C API 要求），不能是成员函数——
 // 所以用 GWLP_USERDATA 把 Renderer* 存进窗口，过程里再取回来。
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam){
-    Renderer* renderer = reinterpret_cast<Renderer*>(GetWindowLongPtr(hwnd, GWLP_USERDATA));
 
     switch (msg) {
         case WM_DESTROY:
@@ -109,5 +108,5 @@ bool Renderer::PumpMessages() {
     DispatchMessage(&msg);  // 分发给 WndProc
     return true;
 }
-} // namespace larc
+} // namespace larc::platform::win
 

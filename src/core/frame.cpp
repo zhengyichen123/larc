@@ -9,8 +9,11 @@ Frame::Frame(int width, int height) {
 
 bool Frame::Reset(int width, int height) {
   // 检查传入的参数，而不是对象当前的成员（width_/height_ 是旧状态）
+  if (width == width_ && height == height_){
+      return true;
+  }
   if (width <= 0 || height <= 0) {
-    return false;  // 失败时保持帧原状，不清空
+      return false;  // 失败时保持帧原状，不清空
   }
   width_ = width;
   height_ = height;
