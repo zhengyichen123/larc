@@ -22,10 +22,12 @@ namespace larc::platform::win
 
   bool DxgiScreenCapturer::Init()
   {
-    return EnsureDuplication();
+    bool result = EnsureDuplication();
+    GetScreenInfo();
+    return result;
   }
 
-  bool DxgiScreenCapturer::GetScreenInfo(ScreenInfo &info)
+  bool DxgiScreenCapturer::GetScreenInfo()
   {
     // DesktopCoordinates 是物理像素区间（右边-左边即宽度）
     DXGI_OUTPUT_DESC output_desc{};
@@ -33,12 +35,10 @@ namespace larc::platform::win
     {
       return false;
     }
-    info.width = output_desc.DesktopCoordinates.right -
+    width_ = output_desc.DesktopCoordinates.right -
                  output_desc.DesktopCoordinates.left;
-    info.height = output_desc.DesktopCoordinates.bottom -
+    height_ = output_desc.DesktopCoordinates.bottom -
                   output_desc.DesktopCoordinates.top;
-    // Desktop Duplication 的桌面纹素固定为 BGRA8——协议契约的由来
-    info.bpp = 32;
     return true;
   }
 
@@ -277,6 +277,14 @@ namespace larc::platform::win
       }
     }
 
+    // acquire/release 配对守卫：acquire 已发生后，之后任何失败路径
+    // 都由守卫析构统一 ReleaseFrame——单一出口，杜绝漏释放
+    // （漏释放会让下帧拿到脏数据，采集器越用越坏）
+    struct FrameGuard {
+      IDXGIOutputDuplication* dup;
+      ~FrameGuard() { dup->ReleaseFrame(); }
+    } guard{duplication_};
+
     // 桌面资源转成 D3D11 纹理才能 CopyResource
     ID3D11Texture2D *desktop_texture = nullptr;
     const bool have_texture = SUCCEEDED(desktop_resource->QueryInterface(
@@ -292,8 +300,8 @@ namespace larc::platform::win
     D3D11_TEXTURE2D_DESC texture_desc{};
     desktop_texture->GetDesc(&texture_desc);
     if (staging_texture_ == nullptr ||
-        static_cast<int>(texture_desc.Width) != staging_width_ ||
-        static_cast<int>(texture_desc.Height) != staging_height_)
+        static_cast<int>(texture_desc.Width) != width_ ||
+        static_cast<int>(texture_desc.Height) != height_)
     {
       if (staging_texture_ != nullptr)
       {
@@ -311,8 +319,8 @@ namespace larc::platform::win
         desktop_texture->Release();
         return false;
       }
-      staging_width_ = static_cast<int>(texture_desc.Width);
-      staging_height_ = static_cast<int>(texture_desc.Height);
+      width_ = static_cast<int>(texture_desc.Width);
+      height_ = static_cast<int>(texture_desc.Height);
     }
 
     // GPU 拷贝：桌面纹理 → staging 纹理
@@ -326,8 +334,8 @@ namespace larc::platform::win
       return false;
     }
 
-    const int width = staging_width_;
-    const int height = staging_height_;
+    const int width = width_;
+    const int height = height_;
     if (!frame.Reset(width, height))
     {
       context_->Unmap(staging_texture_, 0);
@@ -346,7 +354,7 @@ namespace larc::platform::win
     }
     context_->Unmap(staging_texture_, 0);
 
-    duplication_->ReleaseFrame(); // 与 AcquireNextFrame 配对
+    // ReleaseFrame 由守卫析构统一执行（成功/失败同一出口）
     return true;
   }
 

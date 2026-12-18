@@ -15,7 +15,7 @@ public:
     ~DxgiScreenCapturer() override;
 
     bool Init() override;
-    bool GetScreenInfo(ScreenInfo& info) override;
+    bool GetScreenInfo() override;
     bool CaptureFrame(Frame& frame) override;
 
 private:
@@ -36,8 +36,6 @@ private:
     ID3D11DeviceContext* context_ = nullptr;
     IDXGIOutputDuplication* duplication_ = nullptr;
 
-    // AcquireNextFrame 返回的桌面资源：每帧 ReleaseFrame 后失效
-    IDXGIResource* desktop_resource_ = nullptr;
     // CPU 可读的暂存纹理：尺寸缓存复用，变化才重建（同 EnsureBitmap 的缓存哲学）
     ID3D11Texture2D* staging_texture_ = nullptr;
     int staging_width_ = 0;
